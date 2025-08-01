@@ -8,6 +8,11 @@ Built using MCP Python SDK 1.2.0+
 import asyncio
 import json
 import logging
+import os
+import webbrowser
+import subprocess
+import threading
+import time
 from typing import Any, Dict, List, Optional, Union
 
 # MCP imports - using current SDK pattern  
@@ -37,6 +42,100 @@ logger = logging.getLogger("plotly-mcp")
 
 # Initialize FastMCP server
 mcp = FastMCP("plotly-mcp-server")
+
+# Create output directory for HTML files
+OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "output")
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+# Global server state
+server_process = None
+server_running = False
+server_start_time = None
+
+def start_background_server():
+    """Start the MCP server in the background"""
+    global server_process, server_running, server_start_time
+    
+    if server_running:
+        logger.info("Server already running")
+        return True
+    
+    try:
+        # Get the path to the background server script
+        server_script = os.path.join(os.path.dirname(__file__), "background_server.py")
+        python_executable = "/Users/arshad/Desktop/personal/code/plotly-mcp-claude/venv-new/bin/python3"
+        
+        # Start server in background
+        server_process = subprocess.Popen(
+            [python_executable, server_script],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=os.path.dirname(__file__)
+        )
+        
+        server_running = True
+        server_start_time = time.time()
+        
+        # Wait a moment for server to start
+        time.sleep(2)
+        
+        logger.info(f"Background server started (PID: {server_process.pid})")
+        return True
+        
+    except Exception as e:
+        logger.error(f"Failed to start background server: {e}")
+        return False
+
+def check_server_status():
+    """Check if the background server is still running"""
+    global server_process, server_running
+    
+    if server_process is None:
+        server_running = False
+        return False
+    
+    # Check if process is still alive
+    if server_process.poll() is None:
+        return True
+    else:
+        server_running = False
+        server_process = None
+        return False
+
+def ensure_server_running():
+    """Ensure the background server is running, start if needed"""
+    if not check_server_status():
+        logger.info("Starting background server...")
+        return start_background_server()
+    return True
+
+def save_and_open_html(html_content: str, filename: str = "chart.html") -> str:
+    """
+    Save HTML content to file and open in browser
+    
+    Args:
+        html_content: The HTML string to save
+        filename: Name of the file to save
+        
+    Returns:
+        File path of the saved HTML file
+    """
+    try:
+        filepath = os.path.join(OUTPUT_DIR, filename)
+        
+        # Save HTML to file
+        with open(filepath, 'w', encoding='utf-8') as f:
+            f.write(html_content)
+        
+        # Open in browser
+        webbrowser.open(f"file://{os.path.abspath(filepath)}")
+        
+        logger.info(f"Chart saved and opened: {filepath}")
+        return filepath
+        
+    except Exception as e:
+        logger.error(f"Error saving/opening HTML: {e}")
+        return html_content
 
 # Phase 1: Basic Trace Builders
 
@@ -70,6 +169,9 @@ async def create_scatter_plot(
         HTML string of the complete scatter plot
     """
     try:
+        # Ensure server is running
+        ensure_server_running()
+        
         result = await create_scatter_trace(
             x_data=x_data,
             y_data=y_data,
@@ -81,7 +183,11 @@ async def create_scatter_plot(
             show_legend=show_legend,
             hover_template=hover_template
         )
-        return result
+        
+        # Save and open the HTML
+        filepath = save_and_open_html(result, f"scatter_{name.replace(' ', '_')}.html")
+        
+        return f"Scatter plot created and opened in browser: {filepath}\n\nHTML Content:\n{result}"
     except Exception as e:
         logger.error(f"Error creating scatter plot: {e}")
         return f"Error creating scatter plot: {str(e)}"
@@ -116,6 +222,9 @@ async def create_bar_chart(
         HTML string of the complete bar chart
     """
     try:
+        # Ensure server is running
+        ensure_server_running()
+        
         result = await create_bar_trace(
             x_data=x_data,
             y_data=y_data,
@@ -127,7 +236,11 @@ async def create_bar_chart(
             show_legend=show_legend,
             hover_template=hover_template
         )
-        return result
+        
+        # Save and open the HTML
+        filepath = save_and_open_html(result, f"bar_{name.replace(' ', '_')}.html")
+        
+        return f"Bar chart created and opened in browser: {filepath}\n\nHTML Content:\n{result}"
     except Exception as e:
         logger.error(f"Error creating bar chart: {e}")
         return f"Error creating bar chart: {str(e)}"
@@ -162,6 +275,9 @@ async def create_line_chart(
         HTML string of the complete line chart
     """
     try:
+        # Ensure server is running
+        ensure_server_running()
+        
         result = await create_line_trace(
             x_data=x_data,
             y_data=y_data,
@@ -173,7 +289,11 @@ async def create_line_chart(
             show_legend=show_legend,
             hover_template=hover_template
         )
-        return result
+        
+        # Save and open the HTML
+        filepath = save_and_open_html(result, f"line_{name.replace(' ', '_')}.html")
+        
+        return f"Line chart created and opened in browser: {filepath}\n\nHTML Content:\n{result}"
     except Exception as e:
         logger.error(f"Error creating line chart: {e}")
         return f"Error creating line chart: {str(e)}"
@@ -206,6 +326,9 @@ async def create_pie_chart(
         HTML string of the complete pie chart
     """
     try:
+        # Ensure server is running
+        ensure_server_running()
+        
         result = await create_pie_trace(
             labels=labels,
             values=values,
@@ -216,7 +339,11 @@ async def create_pie_chart(
             name=name,
             show_legend=show_legend
         )
-        return result
+        
+        # Save and open the HTML
+        filepath = save_and_open_html(result, f"pie_{name.replace(' ', '_')}.html")
+        
+        return f"Pie chart created and opened in browser: {filepath}\n\nHTML Content:\n{result}"
     except Exception as e:
         logger.error(f"Error creating pie chart: {e}")
         return f"Error creating pie chart: {str(e)}"
@@ -249,6 +376,9 @@ async def create_histogram(
         HTML string of the complete histogram
     """
     try:
+        # Ensure server is running
+        ensure_server_running()
+        
         result = await create_histogram_trace(
             x_data=x_data,
             nbins=nbins,
@@ -259,10 +389,51 @@ async def create_histogram(
             name=name,
             show_legend=show_legend
         )
-        return result
+        
+        # Save and open the HTML
+        filepath = save_and_open_html(result, f"histogram_{name.replace(' ', '_')}.html")
+        
+        return f"Histogram created and opened in browser: {filepath}\n\nHTML Content:\n{result}"
     except Exception as e:
         logger.error(f"Error creating histogram: {e}")
         return f"Error creating histogram: {str(e)}"
+
+# Server Management Tools
+
+@mcp.tool()
+async def server_status() -> str:
+    """
+    Check the status of the background server
+    
+    Returns:
+        Status information about the server
+    """
+    global server_process, server_running, server_start_time
+    
+    if check_server_status():
+        uptime = time.time() - server_start_time if server_start_time else 0
+        return f"✅ Server is running (PID: {server_process.pid}, Uptime: {uptime:.1f}s)"
+    else:
+        return "❌ Server is not running"
+
+@mcp.tool()
+async def stop_server() -> str:
+    """
+    Stop the background server
+    
+    Returns:
+        Confirmation message
+    """
+    global server_process, server_running
+    
+    if server_process and server_process.poll() is None:
+        server_process.terminate()
+        server_process.wait()
+        server_running = False
+        server_process = None
+        return "✅ Server stopped"
+    else:
+        return "❌ No server running to stop"
 
 # Figure Assembly Tool
 
@@ -352,6 +523,7 @@ if __name__ == "__main__":
     logger.info("Starting Plotly MCP Server - Phase 1 Foundation")
     logger.info("Available trace types: scatter, bar, line, pie, histogram")
     logger.info("Built with MCP Python SDK 1.2.0+")
+    logger.info(f"HTML output directory: {OUTPUT_DIR}")
     
     # Run the FastMCP server
     mcp.run()
