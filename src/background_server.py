@@ -56,7 +56,7 @@ def save_and_open_html(html_content: str, filename: str = "chart.html") -> str:
             f.write(html_content)
         
         # Open in browser
-        webbrowser.open(f"file://{os.path.abspath(filepath)}")
+        # webbrowser.open(f"file://{os.path.abspath(filepath)}") # Disabled in server environment
         
         logger.info(f"Chart saved and opened: {filepath}")
         return filepath

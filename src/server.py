@@ -5,6 +5,7 @@ Complete coverage of 49+ Plotly trace types with natural language interface
 Built using MCP Python SDK 1.2.0+
 """
 
+import sys
 import asyncio
 import json
 import logging
@@ -63,7 +64,7 @@ def start_background_server():
     try:
         # Get the path to the background server script
         server_script = os.path.join(os.path.dirname(__file__), "background_server.py")
-        python_executable = "/Users/arshad/Desktop/personal/code/plotly-mcp-claude/venv-new/bin/python3"
+        python_executable = sys.executable
         
         # Start server in background
         server_process = subprocess.Popen(
@@ -126,7 +127,7 @@ def save_and_open_html(html_content: str, filename: str = "chart.html") -> str:
         # Save HTML to file
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(html_content)
-        
+        # webbrowser.open(f"file://{os.path.abspath(filepath)}") # Disabled in server environment
         # Open in browser
         webbrowser.open(f"file://{os.path.abspath(filepath)}")
         
@@ -519,11 +520,16 @@ async def generate_sample_data(
         logger.error(f"Error generating sample data: {e}")
         return {"error": str(e)}
 
-if __name__ == "__main__":
+def main():
+    """Main entry point for the MCP server"""
     logger.info("Starting Plotly MCP Server - Phase 1 Foundation")
     logger.info("Available trace types: scatter, bar, line, pie, histogram")
     logger.info("Built with MCP Python SDK 1.2.0+")
     logger.info(f"HTML output directory: {OUTPUT_DIR}")
     
     # Run the FastMCP server
+    
     mcp.run()
+
+if __name__ == "__main__":
+    main()
